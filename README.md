@@ -18,6 +18,9 @@ For riscv, you may add `-DPICO_GCC_TRIPLE=riscv64-unknown-elf` to the cmake comm
 
 - "Cannot find function pico_find_compiler_with_triples"
 This is a spurious pico-sdk error, if it happens, leave and delete the build directory, close your terminal, and repeat the process from mkdir.
+- Not DFU and no UART bridge  
+If you already have a `main.py`, delete or move it so the firmware can create a new one and enable the feature.  
+You can then edit it to your liking.
 
 # To use
 The API to use the FPGA is as follow:
@@ -85,3 +88,16 @@ flash.write(file)
 fpga = ice.fpga(cdone=Pin(40), clock=Pin(21), creset=Pin(31), cram_cs=Pin(5), cram_mosi=Pin(4), cram_sck=Pin(6), frequency=48)
 fpga.start()
 ```
+
+## DFU and UART bridging
+
+The firmware also delivers DFU capabilities to use CRAM and write the flash:
+```bash
+# CRAM
+dfu-util -a 1 -D gateware.bin 
+# Write bitstream to flash
+dfu-util -a 0 -D gateware.bin 
+```
+
+By default, a UART bridge to the FPGA is available as the second CDC ACM class instance, 
+using the default UART pins from the pico-sdk pcf configuration.

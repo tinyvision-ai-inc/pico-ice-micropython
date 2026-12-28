@@ -4,9 +4,6 @@
 #define MICROPY_HW_BOARD_NAME "tinyVision.ai pico2-ice"
 #endif
 
-// Allow 1MB for the firmware image itself, allocate the remainder to the filesystem
-#define MICROPY_HW_FLASH_STORAGE_BYTES (PICO_FLASH_SIZE_BYTES - (1 * 1024 * 1024))
-
 #define MICROPY_HW_USB_MSC		(1)
 
 #define MICROPY_HW_USB_VID		(0x1209)
@@ -45,6 +42,4 @@
 #define MICROPY_HW_I2C1_SCL		(3)
 #define MICROPY_HW_I2C1_SDA		(2)
 
-#define MICROPY_HW_PSRAM_CS_PIN	(8)
-#define MICROPY_HW_ENABLE_PSRAM	(1)
 #endif

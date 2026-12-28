@@ -43,6 +43,9 @@ PMOD_B4 = None
 SRAM_SS = None
 CLKOUT = None
 
+DEFAULT_BRIDGE_TX = None
+DEFAULT_BRIDGE_RX = None
+
 if "pico2-ice" in os.uname().machine:
 	LED_G = 0
 	LED_R = 1
@@ -83,6 +86,8 @@ if "pico2-ice" in os.uname().machine:
 	ADC7 = 47
 	ICE_SDA = 2
 	ICE_SCL = 3
+	DEFAULT_BRIDGE_TX = ICE_9
+	DEFAULT_BRIDGE_RX = ICE_11
 elif "pico-ice" in os.uname().machine:
 	ICE_27 = 0
 	ICE_25 = 1
@@ -117,5 +122,71 @@ elif "pico-ice" in os.uname().machine:
 	ADC3 = 29
 	ICE_RST = 27
 	ICE_CLK = 24
+	DEFAULT_BRIDGE_TX = ICE_27
+	DEFAULT_BRIDGE_RX = ICE_25
+
+_DEFAULT_MAIN = """\
+import ice
+import ice_dfu
+import usb.device
+from machine import Pin
+from uart_bridge import UartBridge
+from usb.device.cdc import CDCInterface
+
+CDONE = Pin(ICE_DONE, Pin.IN)
+
+# Initialize FPGA instance from the board's pins
+FPGA = ice.fpga(
+	cdone=CDONE,
+	clock=Pin(ICE_CLK),
+	creset=Pin(ICE_RST),
+	cram_cs=Pin(ICE_SS),
+	cram_mosi=Pin(ICE_SI),
+	cram_sck=Pin(ICE_SCK),
+	frequency=48
+)
+
+# Then the FPGA's flash chip in the same way
+FLASH = ice.flash(
+	miso=Pin(ICE_SI),
+	mosi=Pin(ICE_SO),
+	sck=Pin(ICE_SCK),
+	cs=Pin(ICE_SS)
+)
+
+BRIDGE_TX = Pin(DEFAULT_BRIDGE_TX)
+BRIDGE_RX = Pin(DEFAULT_BRIDGE_RX)
+
+# Create a CDC bridge interface
+cdc_bridge_port = CDCInterface(timeout=0)
+bridge = UartBridge(cdc_bridge_port, 0, tx=BRIDGE_TX, rx=BRIDGE_RX)
+
+# Initialize micropython-side USB
+# So these classes come after the built-in classes, in that order:
+# 1. Micropython CDC ACM console
+# 2. Micropython MSC access to the filesystem
+# 3. The iCE40 DFU interface
+# 4. The CDC ACM bridge configured here: cdc_bridge_port
+# You can add more classes yourself by modifying this main.py file
+usb.device.get().init(
+	ice_dfu.interface(FPGA, FLASH, CDONE),
+	cdc_bridge_port,
+	# Add new classes here
+	builtin_driver=True, # Keep Micropython Console and MSC
+	device_class=0xEF, # Composite device EF/02/01: "This device uses Interface Association Descriptors"
+	device_subclass=0x02,
+	device_protocol=0x01,
+)
+
+# Start FPGA if there was a bitstream in flash
+FPGA.start()
+"""
+
+# Write default main.py so users can change it, it is then ran immediately after this
+try:
+    os.stat("/main.py")
+except OSError:
+    with open("/main.py", "w") as main_file:
+        main_file.write(_DEFAULT_MAIN)
 
 del os
